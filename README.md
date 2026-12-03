@@ -59,4 +59,15 @@ user_pref("toolkit.startup.max_resumed_crashes", -1);
 ```
 
 The last line matters if you kill the browser between runs. Firefox counts each kill as a startup
-crash, and after three it starts with extensions off, so the bridge never connects.
+crash, and after three it restarts into Safe Mode: extensions off, so the bridge never connects.
+
+That restart is also how a test leaves a stuck browser behind (wac, 2026-12-03). Firefox relaunches
+itself with the profile in environment variables and **none of the original arguments**, so
+`pkill -f <profile>` no longer matches it. Headless, its Safe Mode prompt is a 0×0 window nobody can
+answer, so it spins at full CPU forever. And because it runs from the same app as your default
+browser, macOS sends every `open` to it, and they all fail with error -1712. So:
+
+- Launch with `MOZ_DISABLE_AUTO_SAFE_MODE=1` in the environment as well as the pref above.
+- Stop the browser by the PID you spawned (`child.kill()`), never with `pkill -f`.
+- After the last run, check that nothing survived:
+  `ps eww -ax | grep '[X]RE_PROFILE_PATH=<profile>'` should print nothing.
